@@ -19,10 +19,29 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
+      - name: Prepare project
+        run: |
+          ZIP=$(ls AcamayMusicPro*.zip 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$ZIP" ]; then
+            echo "Using zip: $ZIP"
+            rm -rf "$RUNNER_TEMP/proj"
+            mkdir -p "$RUNNER_TEMP/proj"
+            unzip -q "$ZIP" -d "$RUNNER_TEMP/proj"
+            DIR=$(dirname "$(find "$RUNNER_TEMP/proj" -name settings.gradle.kts | head -n 1)")
+          else
+            DIR="$GITHUB_WORKSPACE"
+          fi
+          echo "Project dir: $DIR"
+          echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
       - name: Build debug APK
-        run: gradle assembleDebug
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: gradle assembleDebug --stacktrace
+      - name: Collect APK
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          cp "$PROJECT_DIR/app/build/outputs/apk/debug/app-debug.apk" "$GITHUB_WORKSPACE/out/AcamayMusic.apk"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: Acamay-Music-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: out/AcamayMusic.apk
