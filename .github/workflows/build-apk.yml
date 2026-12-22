@@ -35,7 +35,19 @@ jobs:
           echo "PROJECT_DIR=$DIR" >> "$GITHUB_ENV"
       - name: Build debug APK
         working-directory: ${{ env.PROJECT_DIR }}
-        run: gradle assembleDebug --stacktrace
+        run: |
+          set +e
+          gradle assembleDebug --console=plain > "$RUNNER_TEMP/build.log" 2>&1
+          CODE=$?
+          if [ $CODE -ne 0 ]; then
+            MSG=$( { grep -E "^e: " "$RUNNER_TEMP/build.log" | head -15; grep -A8 "What went wrong" "$RUNNER_TEMP/build.log" | head -12; } )
+            MSG="${MSG//'%'/'%25'}"
+            MSG="${MSG//$'\r'/'%0D'}"
+            MSG="${MSG//$'\n'/'%0A'}"
+            echo "::error title=DERLEME HATASI::$MSG"
+            tail -n 60 "$RUNNER_TEMP/build.log"
+          fi
+          exit $CODE
       - name: Collect APK
         run: |
           mkdir -p "$GITHUB_WORKSPACE/out"
